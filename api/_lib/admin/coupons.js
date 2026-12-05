@@ -1,9 +1,9 @@
 // GET  /api/admin/coupons?batch=&status=&q= – danh sách mã + thống kê theo nhóm
 //      status: available (còn dùng được) | used (đã dùng hết lượt) | expired | off (đã tắt)
 // POST /api/admin/coupons – tạo hàng loạt: { prefix, kind: 'freeship'|'percent', value, count, maxUses, expiresAt, note }
-import { generate, KINDS } from '../_lib/coupons.js';
-import { query } from '../_lib/db.js';
-import { fail, getQuery, handler, isAdmin, readJson, send } from '../_lib/http.js';
+import { generate, KINDS } from '../coupons.js';
+import { query } from '../db.js';
+import { fail, getQuery, handler, isAdmin, readJson, send } from '../http.js';
 
 const STATUS_SQL = {
   available: 'c.active AND c.used_count < c.max_uses AND (c.expires_at IS NULL OR c.expires_at > now())',

@@ -1,6 +1,6 @@
 // GET /api/admin/payments – các giao dịch SePay gửi về (kể cả giao dịch không khớp đơn nào, để đối soát tay)
-import { query } from '../_lib/db.js';
-import { fail, handler, isAdmin, send } from '../_lib/http.js';
+import { query } from '../db.js';
+import { fail, handler, isAdmin, send } from '../http.js';
 
 export default handler({
   async GET(req, res) {

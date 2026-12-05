@@ -1,8 +1,8 @@
 // GET /api/admin/orders?status=&payment=&q=&limit= – danh sách đơn cho trang quản trị
 // Cần header "Authorization: Bearer <ADMIN_PASSWORD>"
-import { query } from '../_lib/db.js';
-import { fail, getQuery, handler, isAdmin, send } from '../_lib/http.js';
-import { expireOrders } from '../_lib/shop.js';
+import { query } from '../db.js';
+import { fail, getQuery, handler, isAdmin, send } from '../http.js';
+import { expireOrders } from '../shop.js';
 
 const STATUSES = ['pending', 'confirmed', 'shipping', 'done', 'cancelled'];
 const PAYMENTS = ['unpaid', 'partial', 'paid'];

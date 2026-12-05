@@ -1,7 +1,7 @@
 // GET /api/admin/customers?q= – danh sách khách hàng, gộp từ các đơn theo số điện thoại
 // (số 0912…, +84912… được coi là một người). Lấy tên, email, địa chỉ của đơn gần nhất.
-import { query } from '../_lib/db.js';
-import { fail, getQuery, handler, isAdmin, send } from '../_lib/http.js';
+import { query } from '../db.js';
+import { fail, getQuery, handler, isAdmin, send } from '../http.js';
 
 export default handler({
   async GET(req, res) {

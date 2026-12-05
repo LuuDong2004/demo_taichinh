@@ -1,9 +1,9 @@
 // GET   /api/admin/orders/DH12345678 – chi tiết đơn + các giao dịch SePay của đơn
 // PATCH /api/admin/orders/DH12345678 – body { status } để đổi trạng thái giao hàng,
 //                                      hoặc { markPaid: true } để ghi nhận đã thu tiền (VD: COD, chuyển khoản ngoài SePay)
-import { query } from '../../_lib/db.js';
-import { reclaim, release } from '../../_lib/coupons.js';
-import { fail, getQuery, handler, isAdmin, readJson, send } from '../../_lib/http.js';
+import { query } from '../db.js';
+import { reclaim, release } from '../coupons.js';
+import { fail, getQuery, handler, isAdmin, readJson, send } from '../http.js';
 
 const STATUSES = ['pending', 'confirmed', 'shipping', 'done', 'cancelled'];
 

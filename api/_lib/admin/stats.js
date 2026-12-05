@@ -1,8 +1,8 @@
 // GET /api/admin/stats?days=14 – số liệu cho biểu đồ ở trang Tổng quan
 // Ngày tính theo giờ Việt Nam. Ngày không có đơn vẫn trả về (giá trị 0) để biểu đồ không bị hở.
-import { query } from '../_lib/db.js';
-import { fail, getQuery, handler, isAdmin, send } from '../_lib/http.js';
-import { expireOrders } from '../_lib/shop.js';
+import { query } from '../db.js';
+import { fail, getQuery, handler, isAdmin, send } from '../http.js';
+import { expireOrders } from '../shop.js';
 
 const TZ = 'Asia/Ho_Chi_Minh';
 

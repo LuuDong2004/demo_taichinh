@@ -1,7 +1,7 @@
 // PATCH  /api/admin/coupons/GIAM10-X7K2P – body { active: true | false } để bật / tắt mã
 // DELETE /api/admin/coupons/GIAM10-X7K2P – xóa mã chưa từng gắn với đơn nào
-import { query } from '../../_lib/db.js';
-import { fail, getQuery, handler, isAdmin, readJson, send } from '../../_lib/http.js';
+import { query } from '../db.js';
+import { fail, getQuery, handler, isAdmin, readJson, send } from '../http.js';
 
 const codeOf = req => String(getQuery(req).code || '').toUpperCase();
 
