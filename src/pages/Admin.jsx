@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Chart, Eye, EyeOff, LogOut, Receipt } from '../components/Icons';
+import { Card, Chart, Eye, EyeOff, Gift, LogOut, Receipt, Users } from '../components/Icons';
 import { useShop } from '../lib/ShopContext';
 import { fmtDate, money } from '../lib/utils';
 import Select from '../components/Select';
 import { adminPass, api, ORDER_STATUS, PAY_METHOD, PAY_STATUS } from '../lib/api';
 import { CountBars, DailyChart } from '../components/AdminCharts';
+import { Coupons, Customers, OrderDetail, Pager, usePaged } from '../components/AdminParts';
 
-const TABS = [['dash', Chart, 'Tổng quan'], ['orders', Receipt, 'Đơn hàng'], ['payments', Card, 'Giao dịch SePay']];
+const TABS = [['dash', Chart, 'Tổng quan'], ['orders', Receipt, 'Đơn hàng'], ['customers', Users, 'Khách hàng'], ['coupons', Gift, 'Mã giảm giá'], ['payments', Card, 'Giao dịch SePay']];
 const STATUS_OPTS = Object.entries(ORDER_STATUS).map(([v, [l]]) => [v, l]);
 
 function Login() {
@@ -61,8 +62,9 @@ function useOrders(filter = '') {
   return [data, load];
 }
 
-function OrdersTable({ list, editable, onChange }) {
+function OrdersTable({ list, editable, onChange, openOrder, paged }) {
   const { toast } = useShop();
+  const pg = usePaged(list, paged ? 20 : 1000);
   const patch = async (code, body) => {
     try { await api(`/admin/orders/${code}`, { method: 'PATCH', body, admin: true }); toast('Đã cập nhật đơn'); onChange?.(); }
     catch (e) { toast(e.message); }
@@ -72,22 +74,23 @@ function OrdersTable({ list, editable, onChange }) {
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr><th>Mã</th><th>Khách hàng</th><th>SĐT</th><th>Sản phẩm</th><th>Tổng</th><th>Thanh toán</th><th>Ngày</th><th>Trạng thái</th></tr></thead>
+        <thead><tr><th>Mã / ngày</th><th>Khách hàng</th><th>Địa chỉ giao</th><th>Sản phẩm</th><th>Tổng</th><th>Thanh toán</th><th>Trạng thái</th></tr></thead>
         <tbody>
-          {list.map(o => {
+          {pg.rows.map(o => {
             const [pl, pc] = PAY_STATUS[o.payment_status] || PAY_STATUS.unpaid;
             const [sl, sc] = ORDER_STATUS[o.status] || ORDER_STATUS.pending;
             return (
               <tr key={o.code}>
-                <td><b>{o.code}</b></td><td>{o.name}</td><td>{o.phone}</td>
-                <td style={{ whiteSpace: 'normal' }}>{o.items.map(i => `${i.name} ×${i.qty}`).join(', ')}</td>
-                <td>{money(o.total)}</td>
+                <td><button type="button" className="code-btn" onClick={() => openOrder?.(o.code)} title="Xem chi tiết đơn">{o.code}</button><div className="muted small">{fmtDate(o.created_at)}</div></td>
+                <td><b>{o.name}</b><div className="small">{o.phone}</div></td>
+                <td className="wrap addr-cell">{[o.address, o.district, o.city].filter(Boolean).join(', ')}{o.note && <div className="muted small">Ghi chú: {o.note}</div>}</td>
+                <td className="wrap items-cell">{o.items.map(i => `${i.name} ×${i.qty}`).join(', ')}</td>
+                <td>{money(o.total)}{o.coupon && <div className="muted small">{o.coupon}</div>}</td>
                 <td>
                   <span className={`status ${pc}`}>{pl}</span>
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>{PAY_METHOD[o.pay_method]}{o.paid_amount > 0 && o.payment_status !== 'paid' ? ` · đã nhận ${money(o.paid_amount)}` : ''}</div>
                   {editable && o.payment_status !== 'paid' && <button className="link-btn" onClick={() => patch(o.code, { markPaid: true })}>Đánh dấu đã thu</button>}
                 </td>
-                <td>{fmtDate(o.created_at)}</td>
                 <td>
                   {editable
                     ? <Select size="sm" ariaLabel={`Trạng thái đơn ${o.code}`} value={o.status} onChange={v => patch(o.code, { status: v })} options={STATUS_OPTS} />
@@ -99,11 +102,12 @@ function OrdersTable({ list, editable, onChange }) {
           })}
         </tbody>
       </table>
+      {paged && <Pager p={pg} unit="đơn" />}
     </div>
   );
 }
 
-function Dashboard() {
+function Dashboard({ openOrder }) {
   const [data] = useOrders('?limit=5');
   const st = data?.stats;
   return (
@@ -116,7 +120,7 @@ function Dashboard() {
         <div className="kpi"><span>Còn phải thu</span><b>{st ? money(Math.max(st.revenue - st.collected, 0)) : '…'}</b><em>COD + chuyển khoản chưa đủ</em></div>
       </div>
       <Charts />
-      <div className="panel" style={{ marginTop: 20 }}><h3>Đơn hàng mới nhất</h3><OrdersTable list={data?.orders} /></div>
+      <div className="panel" style={{ marginTop: 20 }}><h3>Đơn hàng mới nhất</h3><OrdersTable list={data?.orders} openOrder={openOrder} /></div>
     </>
   );
 }
@@ -156,12 +160,13 @@ function Charts() {
   );
 }
 
-function OrdersAdmin() {
+function OrdersAdmin({ openOrder, version }) {
   const [status, setStatus] = useState('');
   const [payment, setPayment] = useState('');
   const [q, setQ] = useState('');
   const qs = new URLSearchParams(Object.entries({ status, payment, q }).filter(([, v]) => v)).toString();
   const [data, reload] = useOrders(qs ? `?${qs}` : '');
+  useEffect(() => { if (version) reload(); }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
@@ -173,7 +178,7 @@ function OrdersAdmin() {
         <Select size="sm" ariaLabel="Lọc trạng thái" value={status} onChange={setStatus} options={[['', 'Mọi trạng thái'], ...STATUS_OPTS]} />
         <Select size="sm" ariaLabel="Lọc thanh toán" value={payment} onChange={setPayment} options={[['', 'Mọi thanh toán'], ...Object.entries(PAY_STATUS).map(([v, [l]]) => [v, l])]} />
       </div>
-      <div className="panel"><OrdersTable list={data?.orders} editable onChange={reload} /></div>
+      <div className="panel"><OrdersTable list={data?.orders} editable paged onChange={reload} openOrder={openOrder} /></div>
     </>
   );
 }
@@ -181,6 +186,7 @@ function OrdersAdmin() {
 function Payments() {
   const { toast } = useShop();
   const [list, setList] = useState(null);
+  const pg = usePaged(list, 25);
   useEffect(() => { api('/admin/payments', { admin: true }).then(d => setList(d.payments)).catch(e => toast(e.message)); }, [toast]);
   return (
     <>
@@ -189,7 +195,7 @@ function Payments() {
         {!list ? <p className="empty">Đang tải…</p> : !list.length ? <p className="empty">Chưa có giao dịch nào SePay gửi về.</p> : (
           <table>
             <thead><tr><th>Thời gian</th><th>Số tiền</th><th>Nội dung</th><th>Đơn khớp</th><th>Mã GD</th></tr></thead>
-            <tbody>{list.map(p => (
+            <tbody>{pg.rows.map(p => (
               <tr key={p.sepay_id}>
                 <td>{p.transaction_date}</td>
                 <td style={{ color: p.transfer_type === 'in' ? 'var(--green)' : 'var(--red)' }}>{p.transfer_type === 'in' ? '+' : '−'}{money(p.amount)}</td>
@@ -200,6 +206,7 @@ function Payments() {
             ))}</tbody>
           </table>
         )}
+        <Pager p={pg} unit="giao dịch" />
       </div>
     </>
   );
@@ -208,6 +215,8 @@ function Payments() {
 export default function Admin() {
   const { isAdmin, setIsAdmin } = useShop();
   const [tab, setTab] = useState('dash');
+  const [detail, setDetail] = useState(null); // mã đơn đang mở chi tiết
+  const [version, setVersion] = useState(0); // tăng khi sửa đơn trong cửa sổ chi tiết → danh sách tải lại
   // Chiều cao thanh menu trên cùng thay đổi theo cỡ màn hình → đo thật để thanh bên admin nằm ngay dưới, không bị che
   useEffect(() => {
     const header = document.querySelector('.header');
@@ -228,10 +237,13 @@ export default function Admin() {
         <button className="logout" onClick={() => { adminPass.set(''); setIsAdmin(false); }}><LogOut />Đăng xuất</button>
       </aside>
       <div className="admin-main">
-        {tab === 'dash' && <Dashboard />}
-        {tab === 'orders' && <OrdersAdmin />}
+        {tab === 'dash' && <Dashboard openOrder={setDetail} />}
+        {tab === 'orders' && <OrdersAdmin openOrder={setDetail} version={version} />}
+        {tab === 'customers' && <Customers openOrder={setDetail} />}
+        {tab === 'coupons' && <Coupons openOrder={setDetail} />}
         {tab === 'payments' && <Payments />}
       </div>
+      {detail && <OrderDetail code={detail} onClose={() => setDetail(null)} onChanged={() => setVersion(v => v + 1)} />}
     </div>
   );
 }

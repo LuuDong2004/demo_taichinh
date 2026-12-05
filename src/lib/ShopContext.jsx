@@ -17,6 +17,8 @@ export function ShopProvider({ children }) {
   const [products, setProducts] = usePersisted('my_products_v11', DEFAULT_PRODUCTS);
   const [cart, setCart] = usePersisted('my_cart_v2', []);
   const [messages, setMessages] = usePersisted('my_msgs', []);
+  // Mã giảm giá đã được máy chủ chấp nhận: { code, kind: 'freeship'|'percent', value, label }. Máy chủ tính lại khi đặt hàng.
+  const [coupon, setCoupon] = usePersisted('my_coupon', null);
   // Đã đăng nhập quản trị trong phiên này (mật khẩu lưu sessionStorage, máy chủ kiểm tra ở mỗi lần gọi API)
   const [isAdmin, setIsAdmin] = useState(() => !!adminPass.get());
   const [toastMsg, setToastMsg] = useState({ text: '', show: false });
@@ -44,17 +46,20 @@ export function ShopProvider({ children }) {
   const totals = useMemo(() => {
     const lines = cart.map(l => ({ ...l, p: products.find(p => p.id === l.id) })).filter(l => l.p && !isSoon(l.p));
     const sub = lines.reduce((s, l) => s + l.p.price * l.qty, 0);
-    const ship = sub === 0 || sub >= 500000 ? 0 : 30000;
+    const baseShip = sub === 0 || sub >= 500000 ? 0 : 30000;
+    // Cùng công thức với máy chủ (api/_lib/coupons.js): % tính trên tiền hàng, freeship bỏ phí ship
+    const discount = coupon?.kind === 'percent' ? Math.round(sub * coupon.value / 100) : 0;
+    const ship = coupon?.kind === 'freeship' ? 0 : baseShip;
     const count = lines.reduce((s, l) => s + l.qty, 0);
-    return { lines, sub, ship, count, total: sub + ship };
-  }, [cart, products]);
+    return { lines, sub, baseShip, discount, ship, count, total: sub - discount + ship };
+  }, [cart, products, coupon]);
 
   // Đơn đã tạo trên máy chủ → làm trống giỏ
-  const clearCart = useCallback(() => setCart([]), [setCart]);
+  const clearCart = useCallback(() => { setCart([]); setCoupon(null); }, [setCart, setCoupon]);
 
   const value = {
     products, setProducts, findProduct,
-    cart, addToCart, changeQty, removeFromCart, totals,
+    cart, addToCart, changeQty, removeFromCart, totals, coupon, setCoupon,
     clearCart,
     messages, setMessages,
     isAdmin, setIsAdmin,

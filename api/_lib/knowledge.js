@@ -58,7 +58,7 @@ Muốn được báo khi mở bán: bấm chuông ở trang sản phẩm đó v�
 - Đặt hàng: thêm vào giỏ ở trang /san-pham → /gio-hang → /thanh-toan.
 - Thanh toán: chuyển khoản / quét mã VietQR (đơn tự xác nhận khi ngân hàng báo nhận tiền, nội dung chuyển khoản là mã đơn DHxxxxxxxx), hoặc trả tiền khi nhận hàng (COD). Không hỗ trợ ví điện tử.
 - Phí ship: miễn phí cho đơn từ ${vnd(FREE_SHIP_FROM)}, đơn nhỏ hơn phí ${vnd(SHIP_FEE)}. Giao toàn quốc, thường 2–4 ngày.
-- Mã giảm giá: hiện CHƯA có mã giảm giá hay chương trình khuyến mãi nào. Không được bịa mã.
+- Mã giảm giá: Moni Yo phát mã riêng cho khách (miễn phí vận chuyển, hoặc giảm 10% / 15% / 20% tiền hàng), mỗi mã dùng 1 lần, có hạn dùng; nhập ở ô "Mã giảm giá" trong giỏ hàng hoặc trang thanh toán. Không có mã công khai: khách nhận mã từ fanpage hoặc sự kiện của Moni Yo. TUYỆT ĐỐI không bịa, đoán hay đưa ra mã cụ thể.
 - Sau khi đặt, khách có trang theo dõi đơn /don-hang/<mã đơn> (đường dẫn hiện ngay sau khi đặt).
 - Tra cứu đơn đã đặt: vào /gio-hang, mục "Tra cứu đơn hàng", nhập số điện thoại hoặc email đã dùng khi đặt.
 - Đơn chọn chuyển khoản được giữ 15 phút (trang đơn có đồng hồ đếm ngược). Quá 15 phút chưa nhận được tiền thì đơn tự hủy; nếu khách vẫn chuyển tiền sau đó thì đơn tự mở lại.

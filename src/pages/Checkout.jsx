@@ -14,7 +14,7 @@ const PAYS = [
 ];
 
 export default function Checkout() {
-  const { totals: t, cart, clearCart, toast } = useShop();
+  const { totals: t, cart, clearCart, coupon, setCoupon, toast } = useShop();
   const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -40,11 +40,14 @@ export default function Checkout() {
           items: cart.map(l => ({ id: l.id, qty: l.qty })),
           customer: { name: f.name, phone: f.phone, email: f.email, city: f.city, district: f.district, address: f.address, note: f.note },
           pay: f.pay,
+          coupon: coupon?.code,
         },
       });
       clearCart();
       navigate(`/don-hang/${data.order.code}?k=${data.accessKey}`, { replace: true, state: data });
     } catch (err) {
+      // Mã vừa bị người khác dùng hết / hết hạn → bỏ mã, khách xem lại tổng tiền rồi đặt tiếp
+      if (coupon && /^Mã giảm giá/.test(err.message)) setCoupon(null);
       setError(err.message);
       toast(err.message);
       setSending(false);
@@ -92,7 +95,7 @@ export default function Checkout() {
             <h3>Đơn hàng</h3>
             {t.lines.map(l => <div className="sum-line" key={l.id}><span>{l.p.name} × {l.qty}</span><span>{money(l.p.price * l.qty)}</span></div>)}
             <hr style={{ border: 0, borderTop: '2px dashed var(--line)' }} />
-            <OrderSummary />
+            <OrderSummary withCoupon />
             {error && <p className="form-error" role="alert">{error}</p>}
             <button className="btn btn-block btn-orange" style={{ marginTop: 16 }} disabled={sending}>{sending ? 'Đang gửi đơn…' : 'Đặt hàng'}</button>
           </div>

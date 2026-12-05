@@ -14,7 +14,7 @@ const MAX_QTY = 20;
 
 const bad = msg => Object.assign(new Error(msg), { status: 400 });
 
-// Chưa có mã giảm giá: discount luôn 0 (cột discount/coupon trong database để dành cho sau này)
+// Mã giảm giá (nếu có) được áp sau bằng applyCoupon trong coupons.js
 export function priceCart(items) {
   if (!Array.isArray(items) || !items.length) throw bad('Giỏ hàng trống');
   if (items.length > 20) throw bad('Giỏ hàng có quá nhiều sản phẩm');
@@ -89,10 +89,15 @@ export function expiresAt(o) {
   return new Date(new Date(o.created_at).getTime() + PAY_WINDOW_MIN * 60_000).toISOString();
 }
 export function expireOrders(code) {
+  // Hủy đơn quá hạn và trả lại lượt dùng mã giảm giá của các đơn đó (một câu lệnh)
   return query(
-    `UPDATE orders SET status = 'cancelled', cancel_reason = 'expired', updated_at = now()
-     WHERE pay_method = 'bank' AND payment_status = 'unpaid' AND status = 'pending'
-       AND created_at < now() - make_interval(mins => $1) ${code ? 'AND code = $2' : ''}`,
+    `WITH x AS (
+       UPDATE orders SET status = 'cancelled', cancel_reason = 'expired', updated_at = now()
+       WHERE pay_method = 'bank' AND payment_status = 'unpaid' AND status = 'pending'
+         AND created_at < now() - make_interval(mins => $1) ${code ? 'AND code = $2' : ''}
+       RETURNING coupon
+     ), n AS (SELECT coupon, count(*)::int AS k FROM x WHERE coupon IS NOT NULL GROUP BY coupon)
+     UPDATE coupons c SET used_count = GREATEST(c.used_count - n.k, 0) FROM n WHERE c.code = n.coupon`,
     code ? [PAY_WINDOW_MIN, code] : [PAY_WINDOW_MIN],
   );
 }
@@ -101,7 +106,7 @@ export function expireOrders(code) {
 export function publicOrder(o, items = []) {
   return {
     code: o.code, name: o.name, phone: o.phone, payMethod: o.pay_method,
-    subtotal: o.subtotal, discount: o.discount, shipping: o.shipping, total: o.total,
+    subtotal: o.subtotal, discount: o.discount, shipping: o.shipping, total: o.total, coupon: o.coupon ?? null,
     status: o.status, paymentStatus: o.payment_status, paidAmount: o.paid_amount, paidAt: o.paid_at, createdAt: o.created_at,
     expiresAt: expiresAt(o), cancelReason: o.cancel_reason ?? null,
     items: items.map(i => ({ id: i.product_id, name: i.name, price: i.price, qty: i.qty })),

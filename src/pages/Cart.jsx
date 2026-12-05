@@ -1,17 +1,62 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState, PageHero, QtyInput } from '../components/Blocks';
 import { ArrowLeft, Truck, X } from '../components/Icons';
 import OrderLookup from '../components/OrderLookup';
 import { ProductThumb } from '../components/ProductArt';
+import { api } from '../lib/api';
 import { useShop } from '../lib/ShopContext';
 import { money } from '../lib/utils';
 
-export function OrderSummary() {
-  const { totals: t } = useShop();
+// Ô nhập mã giảm giá: máy chủ kiểm tra mã còn dùng được không rồi mới áp vào giỏ
+function CouponBox() {
+  const { cart, coupon, setCoupon, toast } = useShop();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // Không dùng <form> để đặt được bên trong form thanh toán (form lồng nhau không hợp lệ)
+  const apply = async e => {
+    e?.preventDefault();
+    if (!code.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const d = await api('/coupon-check', { method: 'POST', body: { code, items: cart.map(l => ({ id: l.id, qty: l.qty })) } });
+      setCoupon(d.coupon);
+      setCode('');
+      toast(`Đã áp dụng mã ${d.coupon.code}`);
+    } catch (err) {
+      setError(err.message);
+    }
+    setBusy(false);
+  };
+  if (coupon) return (
+    <div className="coupon-on">
+      <span><b>{coupon.code}</b><small>{coupon.label}</small></span>
+      <button type="button" className="link-btn" onClick={() => setCoupon(null)}>Bỏ mã</button>
+    </div>
+  );
+  return (
+    <div className="coupon">
+      <input className="input" value={code} onChange={e => { setCode(e.target.value); setError(''); }} placeholder="Nhập mã giảm giá"
+        aria-label="Mã giảm giá" autoComplete="off" spellCheck={false} maxLength={40} onKeyDown={e => { if (e.key === 'Enter') apply(e); }} />
+      <button type="button" className="btn btn-sm btn-yellow" onClick={apply} disabled={busy || !code.trim()}>{busy ? '…' : 'Áp dụng'}</button>
+      {error && <p className="coupon-err" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+export function OrderSummary({ withCoupon }) {
+  const { totals: t, coupon } = useShop();
   return (
     <>
       <div className="sum-line"><span>Tạm tính</span><span>{money(t.sub)}</span></div>
-      <div className="sum-line"><span>Phí vận chuyển</span><span>{t.ship ? money(t.ship) : 'Miễn phí'}</span></div>
+      {t.discount > 0 && <div className="sum-line discount"><span>Giảm giá {coupon.value}%</span><span>−{money(t.discount)}</span></div>}
+      <div className="sum-line">
+        <span>Phí vận chuyển</span>
+        <span className="nowrap">{t.ship ? money(t.ship) : t.baseShip ? <><s className="muted">{money(t.baseShip)}</s> Miễn phí</> : 'Miễn phí'}</span>
+      </div>
+      {withCoupon && <CouponBox />}
       <div className="sum-line total"><span>Tổng cộng</span><span>{money(t.total)}</span></div>
     </>
   );
@@ -62,7 +107,7 @@ export default function Cart() {
           </div>
           <div className="panel">
             <h3>Tóm tắt đơn hàng</h3>
-            <OrderSummary />
+            <OrderSummary withCoupon />
             <Link to="/thanh-toan" className="btn btn-block" style={{ marginTop: 16 }}>Tiến hành thanh toán</Link>
           </div>
         </div>

@@ -59,6 +59,20 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS payments_order_idx ON payments (order_code)`,
   // 'expired' = tự hủy vì quá hạn chuyển khoản; NULL = không hủy hoặc quản trị viên hủy
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_reason TEXT`,
+  `CREATE TABLE IF NOT EXISTS coupons (
+    id          BIGSERIAL PRIMARY KEY,
+    code        TEXT NOT NULL UNIQUE,                 -- VD: GIAM10-X7K2P
+    kind        TEXT NOT NULL CHECK (kind IN ('freeship', 'percent')),
+    value       INTEGER NOT NULL DEFAULT 0,           -- % giảm (kind = percent)
+    batch       TEXT,                                 -- nhóm mã, VD: GIAM10
+    max_uses    INTEGER NOT NULL DEFAULT 1,
+    used_count  INTEGER NOT NULL DEFAULT 0,
+    expires_at  TIMESTAMPTZ,
+    active      BOOLEAN NOT NULL DEFAULT true,
+    note        TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coupons_batch_idx ON coupons (batch)`,
 ];
 
 let client = null;
