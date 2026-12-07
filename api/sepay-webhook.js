@@ -5,7 +5,7 @@
 // - Chống trùng theo trường "id" (SePay gửi lại vẫn giữ nguyên id)
 import { query } from './_lib/db.js';
 import { fail, handler, readJson, safeEqual, send } from './_lib/http.js';
-import { reclaim } from './_lib/coupons.js';
+import { orderCoupons, reclaim } from './_lib/coupons.js';
 import { findOrderCode } from './_lib/shop.js';
 
 function authorized(req) {
@@ -50,12 +50,12 @@ export default handler({
          updated_at = now()
        FROM p, prev
        WHERE p.transfer_type = 'in' AND o.code = p.order_code AND prev.code = o.code
-       RETURNING o.code, o.payment_status, o.coupon, prev.cancel_reason AS was_cancel_reason`,
+       RETURNING o.code, o.payment_status, o.coupon, o.ship_coupon, prev.cancel_reason AS was_cancel_reason`,
       [sepayId, orderCode, t.gateway ?? null, t.accountNumber ?? null, String(t.transferType || ''), Math.round(amount),
         t.content ?? null, t.referenceCode ?? null, t.transactionDate ?? null, JSON.stringify(t)],
     );
     // Đơn đã tự hủy (và đã trả lượt mã giảm giá) nay mở lại → tính lại lượt dùng mã
-    if (rows[0]?.was_cancel_reason === 'expired' && rows[0].coupon) await reclaim(rows[0].coupon);
+    if (rows[0]?.was_cancel_reason === 'expired') for (const code of orderCoupons(rows[0])) await reclaim(code);
     if (rows[0]) console.log('[sepay] đơn', rows[0].code, '→', rows[0].payment_status);
     else console.log('[sepay] giao dịch', sepayId, orderCode ? `mã ${orderCode} không khớp đơn hoặc đã xử lý` : 'không có mã đơn');
     send(res, 200, { success: true });

@@ -52,12 +52,24 @@ export function reclaim(code) {
   return query('UPDATE coupons SET used_count = used_count + 1 WHERE code = $1', [code]);
 }
 
-// Áp mã vào giỏ đã tính giá ở máy chủ
-export function applyCoupon(cart, c) {
-  if (!c) return cart;
-  const discount = c.kind === 'percent' ? Math.round(cart.subtotal * c.value / 100) : 0;
-  const shipping = c.kind === 'freeship' ? 0 : cart.shipping;
-  return { ...cart, discount, shipping, total: cart.subtotal - discount + shipping, coupon: c.code };
+// Các mã đã gắn vào một đơn (mã % ở cột coupon, mã freeship ở cột ship_coupon)
+export const orderCoupons = o => [o.coupon, o.ship_coupon].filter(Boolean);
+
+// Áp các mã (đã kiểm tra) vào giỏ đã tính giá ở máy chủ. Mỗi đơn tối đa 1 mã miễn phí ship + 1 mã giảm %.
+export function applyCoupons(cart, list) {
+  const pct = list.find(c => c.kind === 'percent');
+  const ship = list.find(c => c.kind === 'freeship');
+  const discount = pct ? Math.round(cart.subtotal * pct.value / 100) : 0;
+  const shipping = ship ? 0 : cart.shipping;
+  return { ...cart, discount, shipping, total: cart.subtotal - discount + shipping, coupon: pct?.code ?? null, shipCoupon: ship?.code ?? null };
+}
+export const applyCoupon = (cart, c) => (c ? applyCoupons(cart, [c]) : cart);
+
+// Đọc danh sách mã khách gửi lên: { coupons: [...] } hoặc kiểu cũ { coupon: '...' }; bỏ trống và trùng
+export function readCodes(body) {
+  const raw = Array.isArray(body?.coupons) ? body.coupons : [body?.coupon];
+  const seen = new Set();
+  return raw.map(x => String(x ?? '').trim()).filter(x => x && !seen.has(compact(x)) && seen.add(compact(x))).slice(0, 5);
 }
 
 // Tạo hàng loạt mã: PREFIX-XXXXX (5 ký tự ngẫu nhiên), bỏ qua mã trùng

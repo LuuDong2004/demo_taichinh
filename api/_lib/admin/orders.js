@@ -23,7 +23,7 @@ export default handler({
     const limit = Math.min(Math.max(parseInt(q.limit, 10) || 200, 1), 500);
     const orders = await query(
       `SELECT o.code, o.name, o.phone, o.email, o.city, o.district, o.address, o.note, o.pay_method,
-              o.subtotal, o.discount, o.shipping, o.total, o.coupon, o.status, o.payment_status, o.paid_amount,
+              o.subtotal, o.discount, o.shipping, o.total, o.coupon, o.ship_coupon, o.status, o.payment_status, o.paid_amount,
               o.paid_at, o.created_at, o.updated_at, o.cancel_reason,
               COALESCE((SELECT json_agg(json_build_object('id', i.product_id, 'name', i.name, 'price', i.price, 'qty', i.qty) ORDER BY i.id)
                         FROM order_items i WHERE i.order_id = o.id), '[]') AS items

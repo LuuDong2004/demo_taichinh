@@ -34,7 +34,7 @@ export function priceCart(items) {
   });
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
   const shipping = subtotal >= FREE_SHIP_FROM ? 0 : SHIP_FEE;
-  return { lines, subtotal, discount: 0, shipping, total: subtotal + shipping, coupon: null };
+  return { lines, subtotal, discount: 0, shipping, total: subtotal + shipping, coupon: null, shipCoupon: null };
 }
 
 // Mã đơn "DH" + 8 chữ số – trùng cấu hình "Cấu trúc mã thanh toán" trên SePay (tiền tố DH, 8 chữ số)
@@ -95,9 +95,13 @@ export function expireOrders(code) {
        UPDATE orders SET status = 'cancelled', cancel_reason = 'expired', updated_at = now()
        WHERE pay_method = 'bank' AND payment_status = 'unpaid' AND status = 'pending'
          AND created_at < now() - make_interval(mins => $1) ${code ? 'AND code = $2' : ''}
-       RETURNING coupon
-     ), n AS (SELECT coupon, count(*)::int AS k FROM x WHERE coupon IS NOT NULL GROUP BY coupon)
-     UPDATE coupons c SET used_count = GREATEST(c.used_count - n.k, 0) FROM n WHERE c.code = n.coupon`,
+       RETURNING coupon, ship_coupon
+     ), n AS (
+       SELECT code, count(*)::int AS k
+       FROM (SELECT coupon AS code FROM x UNION ALL SELECT ship_coupon FROM x) y
+       WHERE code IS NOT NULL GROUP BY code
+     )
+     UPDATE coupons c SET used_count = GREATEST(c.used_count - n.k, 0) FROM n WHERE c.code = n.code`,
     code ? [PAY_WINDOW_MIN, code] : [PAY_WINDOW_MIN],
   );
 }
@@ -106,7 +110,7 @@ export function expireOrders(code) {
 export function publicOrder(o, items = []) {
   return {
     code: o.code, name: o.name, phone: o.phone, payMethod: o.pay_method,
-    subtotal: o.subtotal, discount: o.discount, shipping: o.shipping, total: o.total, coupon: o.coupon ?? null,
+    subtotal: o.subtotal, discount: o.discount, shipping: o.shipping, total: o.total, coupon: o.coupon ?? null, shipCoupon: o.ship_coupon ?? null,
     status: o.status, paymentStatus: o.payment_status, paidAmount: o.paid_amount, paidAt: o.paid_at, createdAt: o.created_at,
     expiresAt: expiresAt(o), cancelReason: o.cancel_reason ?? null,
     items: items.map(i => ({ id: i.product_id, name: i.name, price: i.price, qty: i.qty })),

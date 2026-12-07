@@ -17,8 +17,17 @@ export function ShopProvider({ children }) {
   const [products, setProducts] = usePersisted('my_products_v11', DEFAULT_PRODUCTS);
   const [cart, setCart] = usePersisted('my_cart_v2', []);
   const [messages, setMessages] = usePersisted('my_msgs', []);
-  // Mã giảm giá đã được máy chủ chấp nhận: { code, kind: 'freeship'|'percent', value, label }. Máy chủ tính lại khi đặt hàng.
-  const [coupon, setCoupon] = usePersisted('my_coupon', null);
+  // Mã giảm giá đã được máy chủ chấp nhận, tối đa 1 mã mỗi loại: { freeship: {...}, percent: {...} }.
+  // Mỗi mã: { code, kind, value, label }. Máy chủ kiểm tra và tính lại khi đặt hàng.
+  const [couponSlots, setCouponSlots] = usePersisted('my_coupons_v2', {});
+  const coupons = useMemo(() => ['freeship', 'percent'].map(k => couponSlots?.[k]).filter(Boolean), [couponSlots]);
+  // Thêm mã: cùng loại thì thay mã cũ (trả về mã bị thay để báo cho khách)
+  const addCoupon = useCallback(c => {
+    const old = couponSlots?.[c.kind];
+    setCouponSlots(s => ({ ...s, [c.kind]: c }));
+    return old && old.code !== c.code ? old : null;
+  }, [couponSlots, setCouponSlots]);
+  const removeCoupon = useCallback(code => setCouponSlots(s => Object.fromEntries(Object.entries(s || {}).filter(([, c]) => c?.code !== code))), [setCouponSlots]);
   // Đã đăng nhập quản trị trong phiên này (mật khẩu lưu sessionStorage, máy chủ kiểm tra ở mỗi lần gọi API)
   const [isAdmin, setIsAdmin] = useState(() => !!adminPass.get());
   const [toastMsg, setToastMsg] = useState({ text: '', show: false });
@@ -48,18 +57,19 @@ export function ShopProvider({ children }) {
     const sub = lines.reduce((s, l) => s + l.p.price * l.qty, 0);
     const baseShip = sub === 0 || sub >= 500000 ? 0 : 30000;
     // Cùng công thức với máy chủ (api/_lib/coupons.js): % tính trên tiền hàng, freeship bỏ phí ship
-    const discount = coupon?.kind === 'percent' ? Math.round(sub * coupon.value / 100) : 0;
-    const ship = coupon?.kind === 'freeship' ? 0 : baseShip;
+    const pct = couponSlots?.percent;
+    const discount = pct ? Math.round(sub * pct.value / 100) : 0;
+    const ship = couponSlots?.freeship ? 0 : baseShip;
     const count = lines.reduce((s, l) => s + l.qty, 0);
-    return { lines, sub, baseShip, discount, ship, count, total: sub - discount + ship };
-  }, [cart, products, coupon]);
+    return { lines, sub, baseShip, discount, pct: pct?.value || 0, ship, count, total: sub - discount + ship };
+  }, [cart, products, couponSlots]);
 
   // Đơn đã tạo trên máy chủ → làm trống giỏ
-  const clearCart = useCallback(() => { setCart([]); setCoupon(null); }, [setCart, setCoupon]);
+  const clearCart = useCallback(() => { setCart([]); setCouponSlots({}); }, [setCart, setCouponSlots]);
 
   const value = {
     products, setProducts, findProduct,
-    cart, addToCart, changeQty, removeFromCart, totals, coupon, setCoupon,
+    cart, addToCart, changeQty, removeFromCart, totals, coupons, addCoupon, removeCoupon,
     clearCart,
     messages, setMessages,
     isAdmin, setIsAdmin,

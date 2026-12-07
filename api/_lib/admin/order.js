@@ -2,7 +2,7 @@
 // PATCH /api/admin/orders/DH12345678 – body { status } để đổi trạng thái giao hàng,
 //                                      hoặc { markPaid: true } để ghi nhận đã thu tiền (VD: COD, chuyển khoản ngoài SePay)
 import { query } from '../db.js';
-import { reclaim, release } from '../coupons.js';
+import { orderCoupons, reclaim, release } from '../coupons.js';
 import { fail, getQuery, handler, isAdmin, readJson, send } from '../http.js';
 
 const STATUSES = ['pending', 'confirmed', 'shipping', 'done', 'cancelled'];
@@ -34,13 +34,15 @@ export default handler({
     const body = await readJson(req);
     if (body.status !== undefined) {
       if (!STATUSES.includes(body.status)) return fail(res, 400, 'Trạng thái không hợp lệ');
-      const [prev] = await query('SELECT status, coupon FROM orders WHERE code = $1', [code]);
+      const [prev] = await query('SELECT status, coupon, ship_coupon FROM orders WHERE code = $1', [code]);
       if (!prev) return fail(res, 404, 'Không tìm thấy đơn hàng');
       await query('UPDATE orders SET status = $2, cancel_reason = NULL, updated_at = now() WHERE code = $1', [code, body.status]);
       // Hủy đơn → trả lượt dùng mã giảm giá; mở lại đơn đã hủy → tính lại lượt
-      if (prev.coupon && prev.status !== body.status) {
-        if (body.status === 'cancelled') await release(prev.coupon);
-        else if (prev.status === 'cancelled') await reclaim(prev.coupon);
+      if (prev.status !== body.status) {
+        for (const c of orderCoupons(prev)) {
+          if (body.status === 'cancelled') await release(c);
+          else if (prev.status === 'cancelled') await reclaim(c);
+        }
       }
     }
     if (body.markPaid === true) {

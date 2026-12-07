@@ -8,9 +8,10 @@ import { api } from '../lib/api';
 import { useShop } from '../lib/ShopContext';
 import { money } from '../lib/utils';
 
-// Ô nhập mã giảm giá: máy chủ kiểm tra mã còn dùng được không rồi mới áp vào giỏ
+// Ô nhập mã giảm giá: máy chủ kiểm tra mã còn dùng được không rồi mới áp vào giỏ.
+// Dùng được cùng lúc 1 mã miễn phí vận chuyển + 1 mã giảm %; nhập mã cùng loại thì thay mã cũ.
 function CouponBox() {
-  const { cart, coupon, setCoupon, toast } = useShop();
+  const { cart, coupons, addCoupon, removeCoupon, toast } = useShop();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -22,36 +23,42 @@ function CouponBox() {
     setError('');
     try {
       const d = await api('/coupon-check', { method: 'POST', body: { code, items: cart.map(l => ({ id: l.id, qty: l.qty })) } });
-      setCoupon(d.coupon);
+      const replaced = addCoupon(d.coupon);
       setCode('');
-      toast(`Đã áp dụng mã ${d.coupon.code}`);
+      toast(replaced ? `Đã đổi ${replaced.code} sang ${d.coupon.code}` : `Đã áp dụng mã ${d.coupon.code}`);
     } catch (err) {
       setError(err.message);
     }
     setBusy(false);
   };
-  if (coupon) return (
-    <div className="coupon-on">
-      <span><b>{coupon.code}</b><small>{coupon.label}</small></span>
-      <button type="button" className="link-btn" onClick={() => setCoupon(null)}>Bỏ mã</button>
-    </div>
-  );
+  const kinds = coupons.map(c => c.kind);
+  const missing = !kinds.includes('freeship') ? 'mã miễn phí ship' : !kinds.includes('percent') ? 'mã giảm %' : null;
   return (
-    <div className="coupon">
-      <input className="input" value={code} onChange={e => { setCode(e.target.value); setError(''); }} placeholder="Nhập mã giảm giá"
-        aria-label="Mã giảm giá" autoComplete="off" spellCheck={false} maxLength={40} onKeyDown={e => { if (e.key === 'Enter') apply(e); }} />
-      <button type="button" className="btn btn-sm btn-yellow" onClick={apply} disabled={busy || !code.trim()}>{busy ? '…' : 'Áp dụng'}</button>
-      {error && <p className="coupon-err" role="alert">{error}</p>}
+    <div className="coupon-wrap">
+      {coupons.map(c => (
+        <div className="coupon-on" key={c.code}>
+          <span><b>{c.code}</b><small>{c.label}</small></span>
+          <button type="button" className="link-btn" onClick={() => removeCoupon(c.code)}>Bỏ mã</button>
+        </div>
+      ))}
+      <div className="coupon">
+        <input className="input" value={code} onChange={e => { setCode(e.target.value); setError(''); }}
+          placeholder={coupons.length && missing ? `Thêm ${missing}` : coupons.length ? 'Nhập mã khác để thay' : 'Nhập mã giảm giá'}
+          aria-label="Mã giảm giá" autoComplete="off" spellCheck={false} maxLength={40} onKeyDown={e => { if (e.key === 'Enter') apply(e); }} />
+        <button type="button" className="btn btn-sm btn-yellow" onClick={apply} disabled={busy || !code.trim()}>{busy ? '…' : 'Áp dụng'}</button>
+        {error && <p className="coupon-err" role="alert">{error}</p>}
+      </div>
+      <p className="coupon-hint">Dùng cùng lúc được 1 mã freeship + 1 mã giảm %.</p>
     </div>
   );
 }
 
 export function OrderSummary({ withCoupon }) {
-  const { totals: t, coupon } = useShop();
+  const { totals: t } = useShop();
   return (
     <>
       <div className="sum-line"><span>Tạm tính</span><span>{money(t.sub)}</span></div>
-      {t.discount > 0 && <div className="sum-line discount"><span>Giảm giá {coupon.value}%</span><span>−{money(t.discount)}</span></div>}
+      {t.discount > 0 && <div className="sum-line discount"><span>Giảm giá {t.pct}%</span><span>−{money(t.discount)}</span></div>}
       <div className="sum-line">
         <span>Phí vận chuyển</span>
         <span className="nowrap">{t.ship ? money(t.ship) : t.baseShip ? <><s className="muted">{money(t.baseShip)}</s> Miễn phí</> : 'Miễn phí'}</span>

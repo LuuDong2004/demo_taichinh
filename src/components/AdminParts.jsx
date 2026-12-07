@@ -100,7 +100,7 @@ export function OrderDetail({ code, onClose, onChanged }) {
               {o.items.map(i => <div className="sum-line" key={i.id}><span>{i.name} × {i.qty}</span><span>{money(i.price * i.qty)}</span></div>)}
               <div className="sum-line"><span>Tạm tính</span><span>{money(o.subtotal)}</span></div>
               {o.discount > 0 && <div className="sum-line discount"><span>Giảm giá ({o.coupon})</span><span>−{money(o.discount)}</span></div>}
-              <div className="sum-line"><span>Phí vận chuyển{o.coupon && !o.discount ? ` (${o.coupon})` : ''}</span><span>{o.shipping ? money(o.shipping) : 'Miễn phí'}</span></div>
+              <div className="sum-line"><span>Phí vận chuyển{o.ship_coupon ? ` (${o.ship_coupon})` : o.coupon && !o.discount ? ` (${o.coupon})` : ''}</span><span>{o.shipping ? money(o.shipping) : 'Miễn phí'}</span></div>
               <div className="sum-line total"><span>Tổng cộng</span><span>{money(o.total)}</span></div>
             </section>
             <section className="om-sec">

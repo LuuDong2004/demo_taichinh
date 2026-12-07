@@ -85,7 +85,7 @@ function OrdersTable({ list, editable, onChange, openOrder, paged }) {
                 <td><b>{o.name}</b><div className="small">{o.phone}</div></td>
                 <td className="wrap addr-cell">{[o.address, o.district, o.city].filter(Boolean).join(', ')}{o.note && <div className="muted small">Ghi chú: {o.note}</div>}</td>
                 <td className="wrap items-cell">{o.items.map(i => `${i.name} ×${i.qty}`).join(', ')}</td>
-                <td>{money(o.total)}{o.coupon && <div className="muted small">{o.coupon}</div>}</td>
+                <td>{money(o.total)}{[o.coupon, o.ship_coupon].filter(Boolean).map(c => <div className="muted small" key={c}>{c}</div>)}</td>
                 <td>
                   <span className={`status ${pc}`}>{pl}</span>
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>{PAY_METHOD[o.pay_method]}{o.paid_amount > 0 && o.payment_status !== 'paid' ? ` · đã nhận ${money(o.paid_amount)}` : ''}</div>

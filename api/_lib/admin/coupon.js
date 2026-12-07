@@ -18,7 +18,7 @@ export default handler({
     if (!isAdmin(req)) return fail(res, 401, 'Sai mật khẩu quản trị');
     const code = codeOf(req);
     const [c] = await query(
-      `DELETE FROM coupons c WHERE c.code = $1 AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.coupon = c.code) RETURNING code`, [code]);
+      `DELETE FROM coupons c WHERE c.code = $1 AND NOT EXISTS (SELECT 1 FROM orders o WHERE c.code IN (o.coupon, o.ship_coupon)) RETURNING code`, [code]);
     if (!c) {
       const [exists] = await query('SELECT 1 FROM coupons WHERE code = $1', [code]);
       return fail(res, exists ? 409 : 404, exists ? 'Mã đã gắn với đơn hàng, chỉ có thể tắt' : 'Không tìm thấy mã');

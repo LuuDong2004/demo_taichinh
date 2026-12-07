@@ -25,7 +25,7 @@ export default handler({
     const coupons = await query(
       `SELECT c.code, c.kind, c.value, c.batch, c.max_uses, c.used_count, c.expires_at, c.active, c.note, c.created_at,
               COALESCE((SELECT json_agg(json_build_object('code', o.code, 'name', o.name, 'status', o.status) ORDER BY o.created_at DESC)
-                        FROM orders o WHERE o.coupon = c.code), '[]') AS orders
+                        FROM orders o WHERE c.code IN (o.coupon, o.ship_coupon)), '[]') AS orders
        FROM coupons c ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
        ORDER BY c.batch, c.code LIMIT 2000`,
       params,
@@ -37,7 +37,7 @@ export default handler({
               count(*) FILTER (WHERE ${STATUS_SQL.expired})::int AS expired,
               count(*) FILTER (WHERE ${STATUS_SQL.off})::int AS off,
               max(c.expires_at) AS expires_at,
-              (SELECT count(*)::int FROM orders o WHERE o.coupon IN (SELECT code FROM coupons x WHERE x.batch = c.batch) AND o.status <> 'cancelled') AS orders,
+              (SELECT count(*)::int FROM orders o WHERE (o.coupon IN (SELECT code FROM coupons x WHERE x.batch = c.batch) OR o.ship_coupon IN (SELECT code FROM coupons x WHERE x.batch = c.batch)) AND o.status <> 'cancelled') AS orders,
               (SELECT COALESCE(sum(o.discount), 0)::bigint FROM orders o WHERE o.coupon IN (SELECT code FROM coupons x WHERE x.batch = c.batch) AND o.status <> 'cancelled') AS discount_given
        FROM coupons c GROUP BY c.batch ORDER BY c.batch`,
     );

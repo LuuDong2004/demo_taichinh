@@ -73,6 +73,8 @@ const SCHEMA = [
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS coupons_batch_idx ON coupons (batch)`,
+  // Mã miễn phí vận chuyển của đơn (cột coupon giữ mã giảm %). Đơn cũ chỉ có một mã nằm ở cột coupon.
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS ship_coupon TEXT`,
 ];
 
 let client = null;

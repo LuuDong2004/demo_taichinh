@@ -148,7 +148,7 @@ export default function OrderStatus() {
           <hr style={{ border: 0, borderTop: '2px dashed var(--line)' }} />
           <div className="sum-line"><span>Tạm tính</span><span>{money(o.subtotal)}</span></div>
           {o.discount > 0 && <div className="sum-line discount"><span>Giảm giá{o.coupon ? ` (${o.coupon})` : ''}</span><span>−{money(o.discount)}</span></div>}
-          <div className="sum-line"><span>Phí vận chuyển{o.coupon && !o.discount && !o.shipping ? ` (${o.coupon})` : ''}</span><span>{o.shipping ? money(o.shipping) : 'Miễn phí'}</span></div>
+          <div className="sum-line"><span>Phí vận chuyển{o.shipCoupon ? ` (${o.shipCoupon})` : o.coupon && !o.discount && !o.shipping ? ` (${o.coupon})` : ''}</span><span>{o.shipping ? money(o.shipping) : 'Miễn phí'}</span></div>
           {o.paidAmount > 0 && !paid && <div className="sum-line"><span>Đã nhận</span><span>{money(o.paidAmount)}</span></div>}
           <div className="sum-line total"><span>Tổng cộng</span><span>{money(o.total)}</span></div>
         </div>
