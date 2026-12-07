@@ -1,6 +1,6 @@
 // Các màn quản trị: chi tiết đơn (đủ thông tin khách, địa chỉ), Khách hàng, Mã giảm giá
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Arrow, ArrowLeft, Mail, Phone, Pin, X } from './Icons';
+import { Arrow, ArrowLeft, Check, Copy, Mail, Phone, Pin, X } from './Icons';
 import Select from './Select';
 import { api, ORDER_STATUS, PAY_METHOD, PAY_STATUS } from '../lib/api';
 import { useShop } from '../lib/ShopContext';
@@ -21,13 +21,16 @@ function useAdminApi() {
   }, [setIsAdmin, toast]);
 }
 
-function CopyBtn({ text, label = 'Chép' }) {
+function CopyBtn({ text, label = 'Chép', icon = false }) {
   const [done, setDone] = useState(false);
-  return (
-    <button type="button" className="copy-btn" onClick={() => navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1200); })}>
-      {done ? 'Đã chép' : label}
+  const copy = () => navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1200); });
+  // Bản chỉ có biểu tượng (cạnh từng mã): chép xong đổi thành dấu tích
+  if (icon) return (
+    <button type="button" className={`copy-icon ${done ? 'done' : ''}`} onClick={copy} aria-label={done ? 'Đã chép' : `Chép ${text}`} title={done ? 'Đã chép' : 'Chép mã'}>
+      {done ? <Check size={15} /> : <Copy size={15} />}
     </button>
   );
+  return <button type="button" className="copy-btn" onClick={copy}>{done ? 'Đã chép' : label}</button>;
 }
 
 /* ---------------- Phân trang (cắt danh sách ở trình duyệt) ---------------- */
@@ -315,22 +318,25 @@ export function Coupons({ openOrder }) {
       <div className="panel table-wrap">
         {!list ? <p className="empty">Đang tải…</p> : !list.length ? <p className="empty">Không có mã nào.</p> : (
           <table>
-            <thead><tr><th>Mã</th><th>Loại</th><th>Lượt dùng</th><th>Hạn dùng</th><th>Trạng thái</th><th>Đơn đã dùng</th><th /></tr></thead>
+            <thead><tr><th>Mã</th><th>Loại</th><th>Lượt dùng</th><th>Hạn dùng</th><th>Trạng thái</th><th>Đơn đã dùng</th><th className="actions-col"><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {pg.rows.map(c => {
                 const [sl, sc] = couponState(c);
                 return (
                   <tr key={c.code}>
-                    <td><b className="mono">{c.code}</b> <CopyBtn text={c.code} /></td>
+                    <td><span className="code-cell"><b className="mono">{c.code}</b><CopyBtn text={c.code} icon /></span></td>
                     <td>{kindLabel(c)}</td>
                     <td>{c.used_count}/{c.max_uses}</td>
                     <td>{c.expires_at ? fmtDate(c.expires_at) : 'Không hạn'}</td>
                     <td><span className={`status ${sc}`}>{sl}</span></td>
                     <td className="wrap">{c.orders.length ? c.orders.map(o => <button type="button" key={o.code} className="link-btn" onClick={() => openOrder(o.code)}>{o.code}{o.status === 'cancelled' ? ' (hủy)' : ''}</button>) : <span className="muted">—</span>}</td>
-                    <td className="row-actions">
-                      {/* Mã đã dùng hết lượt thì không cần tắt / xóa (đơn bị hủy sẽ trả lượt và nút hiện lại) */}
-                      {!(c.active && c.used_count >= c.max_uses) && <button type="button" className="link-btn" onClick={() => toggle(c)}>{c.active ? 'Tắt' : 'Bật'}</button>}
-                      {!c.orders.length && <button type="button" className="link-btn danger" onClick={() => remove(c)}>Xóa</button>}
+                    <td>
+                      {/* Ô bảng giữ nguyên là table-cell (flex nằm ở div bên trong) để ô trống vẫn thẳng hàng, không lệch đường kẻ */}
+                      <div className="row-actions">
+                        {/* Mã đã dùng hết lượt thì không cần tắt / xóa (đơn bị hủy sẽ trả lượt và nút hiện lại) */}
+                        {!(c.active && c.used_count >= c.max_uses) && <button type="button" className="link-btn" onClick={() => toggle(c)}>{c.active ? 'Tắt' : 'Bật'}</button>}
+                        {!c.orders.length && <button type="button" className="link-btn danger" onClick={() => remove(c)}>Xóa</button>}
+                      </div>
                     </td>
                   </tr>
                 );
