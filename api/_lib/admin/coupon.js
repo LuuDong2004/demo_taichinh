@@ -10,8 +10,12 @@ export default handler({
     if (!isAdmin(req)) return fail(res, 401, 'Sai mật khẩu quản trị');
     const body = await readJson(req);
     if (typeof body.active !== 'boolean') return fail(res, 400, 'Thiếu trạng thái bật/tắt');
-    const [c] = await query('UPDATE coupons SET active = $2 WHERE code = $1 RETURNING code, active', [codeOf(req), body.active]);
-    if (!c) return fail(res, 404, 'Không tìm thấy mã');
+    const [c] = await query(
+      `UPDATE coupons SET active = $2 WHERE code = $1 AND ($2 OR used_count < max_uses) RETURNING code, active`, [codeOf(req), body.active]);
+    if (!c) {
+      const [exists] = await query('SELECT 1 FROM coupons WHERE code = $1', [codeOf(req)]);
+      return fail(res, exists ? 409 : 404, exists ? 'Mã đã dùng hết lượt, không cần tắt' : 'Không tìm thấy mã');
+    }
     send(res, 200, { coupon: c });
   },
   async DELETE(req, res) {

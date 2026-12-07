@@ -328,7 +328,8 @@ export function Coupons({ openOrder }) {
                     <td><span className={`status ${sc}`}>{sl}</span></td>
                     <td className="wrap">{c.orders.length ? c.orders.map(o => <button type="button" key={o.code} className="link-btn" onClick={() => openOrder(o.code)}>{o.code}{o.status === 'cancelled' ? ' (hủy)' : ''}</button>) : <span className="muted">—</span>}</td>
                     <td className="row-actions">
-                      <button type="button" className="link-btn" onClick={() => toggle(c)}>{c.active ? 'Tắt' : 'Bật'}</button>
+                      {/* Mã đã dùng hết lượt thì không cần tắt / xóa (đơn bị hủy sẽ trả lượt và nút hiện lại) */}
+                      {!(c.active && c.used_count >= c.max_uses) && <button type="button" className="link-btn" onClick={() => toggle(c)}>{c.active ? 'Tắt' : 'Bật'}</button>}
                       {!c.orders.length && <button type="button" className="link-btn danger" onClick={() => remove(c)}>Xóa</button>}
                     </td>
                   </tr>
